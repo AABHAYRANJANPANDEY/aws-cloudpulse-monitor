@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudPulse — Serverless Uptime &amp; Latency Monitor</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: #243047;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --up: #10b981;
+      --up-bg: rgba(16, 185, 129, 0.14);
+      --down: #f43f5e;
+      --down-bg: rgba(244, 63, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #13203b 0%, var(--bg) 45%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .region-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 999px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--up);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    button {
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      transition: all 0.18s ease;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #06121e;
+      padding: 10px 16px;
+      font-size: 14px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Alert Banner */
+    .banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+
+    .banner.warn {
+      display: block;
+      background: var(--warn-bg);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+
+    .banner.error {
+      display: block;
+      background: var(--down-bg);
+      border-color: rgba(244, 63, 94, 0.35);
+      color: #fecdd3;
+    }
+
+    /* KPI Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Add Target Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 24px;
+    }
+
+    .add-form {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr auto;
+      gap: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .add-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.18s ease;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    .presets {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .chip {
+      background: var(--surface-2);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Targets List */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .section-header h2 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .targets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 16px;
+    }
+
+    .target-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: border-color 0.2s ease;
+    }
+
+    .target-card:hover {
+      border-color: #36496b;
+    }
+
+    .target-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .target-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .target-url {
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .target-url:hover {
+      color: var(--accent);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge.up {
+      background: var(--up-bg);
+      color: var(--up);
+    }
+
+    .badge.down {
+      background: var(--down-bg);
+      color: var(--down);
+    }
+
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* 10-check Latency Bar Chart */
+    .history-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .bars {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      align-items: end;
+      gap: 5px;
+      height: 42px;
+      padding: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .bar {
+      border-radius: 3px;
+      min-height: 6px;
+      transition: height 0.25s ease;
+    }
+
+    .bar.up { background: var(--up); }
+    .bar.down { background: var(--down); }
+    .bar.empty { background: #1e293b; height: 6px; }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px solid rgba(36, 48, 71, 0.6);
+    }
+
+    .btn-delete {
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .btn-delete:hover {
+      background: var(--down-bg);
+      color: var(--down);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 46px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 38px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">CP</div>
+        <div>
+          <h1>CloudPulse</h1>
+          <p>Serverless Website Uptime &amp; Latency Monitor</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="region-pill">
+          <span class="pulse-dot"></span>
+          AWS ap-south-1 · EventBridge Active
+        </span>
+        <button id="checkAllBtn" class="btn-secondary" onclick="runCheckAll()">↻ Run Health Check</button>
+      </div>
+    </header>
+
+    <div id="alertBanner" class="banner"></div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Monitored Endpoints</div>
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-sub">Stored in Amazon DynamoDB</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Operational (UP)</div>
+        <div class="stat-value" id="statUp" style="color: var(--up);">0 / 0</div>
+        <div class="stat-sub" id="statHealthText">Waiting for targets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Average Latency</div>
+        <div class="stat-value" id="statLatency">-- ms</div>
+        <div class="stat-sub">Measured from AWS Lambda</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Global Uptime</div>
+        <div class="stat-value" id="statUptime">--%</div>
+        <div class="stat-sub">Across all recorded checks</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <form class="add-form" id="addForm" onsubmit="handleAdd(event)">
+        <input type="text" id="siteName" placeholder="Service Name (e.g., AWS Console)" required />
+        <input type="text" id="siteUrl" placeholder="https://example.com" required />
+        <button type="submit" id="addBtn" class="btn-primary">+ Add &amp; Ping</button>
+      </form>
+      <div class="presets">
+        <span>Quick fill:</span>
+        <button type="button" class="chip" onclick="fillPreset('AWS Homepage', 'https://aws.amazon.com')">AWS</button>
+        <button type="button" class="chip" onclick="fillPreset('GitHub', 'https://github.com')">GitHub</button>
+        <button type="button" class="chip" onclick="fillPreset('SnapLink Live', 'https://aws-serverless-url-shortener.amplify.app')">SnapLink</button>
+        <button type="button" class="chip" onclick="fillPreset('HTTP 500 Test', 'https://httpstat.us/503')">Simulate Down</button>
+      </div>
+    </section>
+
+    <div class="section-header">
+      <h2>Live Service Status</h2>
+      <span id="lastSync" style="font-size: 12px; color: var(--muted);">Not synced yet</span>
+    </div>
+
+    <section class="targets-grid" id="targetsGrid">
+      <div class="empty-state">Loading monitored endpoints...</div>
+    </section>
+
+    <footer>
+      Powered by AWS Amplify · AWS Lambda (Python 3.15) · Amazon DynamoDB · Amazon EventBridge
+    </footer>
+  </div>
+
+  <script>
+    // REPLACE THIS WITH YOUR cloudpulse-api LAMBDA FUNCTION URL
+    const API_URL = "PASTE_YOUR_LAMBDA_FUNCTION_URL_HERE";
+
+    const grid = document.getElementById("targetsGrid");
+    const alertBanner = document.getElementById("alertBanner");
+    const checkAllBtn = document.getElementById("checkAllBtn");
+    const addBtn = document.getElementById("addBtn");
+
+    function showBanner(type, message) {
+      alertBanner.className = "banner " + type;
+      alertBanner.textContent = message;
+    }
+
+    function clearBanner() {
+      alertBanner.className = "banner";
+      alertBanner.textContent = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fillPreset(name, url) {
+      document.getElementById("siteName").value = name;
+      document.getElementById("siteUrl").value = url;
+    }
+
+    function isConfigured() {
+      if (!API_URL || API_URL.includes("PASTE_YOUR_LAMBDA_FUNCTION_URL_HERE")) {
+        showBanner("warn", "Setup almost done: Paste your cloudpulse-api Lambda Function URL into API_URL inside index.html to activate live monitoring.");
+        grid.innerHTML = '<div class="empty-state">Waiting for Lambda Function URL configuration in <strong>index.html</strong>.</div>';
+        return false;
+      }
+      return true;
+    }
+
+    function updateSummary(targets) {
+      const total = targets.length;
+      const upCount = targets.filter(t => t.status === "UP").length;
+      const avgLatency = total
+        ? Math.round(targets.reduce((sum, t) => sum + (Number(t.latencyMs) || 0), 0) / total)
+        : null;
+
+      const totalChecks = targets.reduce((sum, t) => sum + (Number(t.totalChecks) || 0), 0);
+      const totalUpChecks = targets.reduce((sum, t) => sum + (Number(t.upChecks) || 0), 0);
+      const globalUptime = totalChecks ? ((totalUpChecks / totalChecks) * 100).toFixed(1) : null;
+
+      document.getElementById("statTotal").textContent = total;
+      document.getElementById("statUp").textContent = `${upCount} / ${total}`;
+      document.getElementById("statUp").style.color = total > 0 && upCount < total ? "var(--warn)" : "var(--up)";
+      document.getElementById("statHealthText").textContent =
+        total === 0 ? "Add a website below to begin" : upCount === total ? "All systems operational" : `${total - upCount} service(s) degraded`;
+      document.getElementById("statLatency").textContent = avgLatency !== null ? `${avgLatency} ms` : "-- ms";
+      document.getElementById("statUptime").textContent = globalUptime !== null ? `${globalUptime}%` : "--%";
+      document.getElementById("lastSync").textContent = "Synced at " + new Date().toLocaleTimeString();
+    }
+
+    function renderTargets(targets) {
+      updateSummary(targets);
+
+      if (!targets.length) {
+        grid.innerHTML = '<div class="empty-state">No endpoints monitored yet. Use a <strong>Quick fill</strong> button above or enter any URL to start tracking uptime.</div>';
+        return;
+      }
+
+      grid.innerHTML = targets.map(item => {
+        const isUp = item.status === "UP";
+        const totalChecks = Number(item.totalChecks) || 0;
+        const upChecks = Number(item.upChecks) || 0;
+        const uptimePct = totalChecks ? ((upChecks / totalChecks) * 100).toFixed(1) + "%" : "--";
+        const history = Array.isArray(item.history) ? item.history : [];
+        const maxMs = Math.max(200, ...history.map(h => Number(h.ms) || 0));
+
+        const padded = Array(Math.max(0, 10 - history.length)).fill(null).concat(history.slice(-10));
+        const barsHtml = padded.map(point => {
+          if (!point) return '<div class="bar empty" title="No check yet"></div>';
+          const pct = Math.max(18, Math.min(100, Math.round(((Number(point.ms) || 20) / maxMs) * 100)));
+          const cls = point.ok ? "up" : "down";
+          const tip = `${point.t} — ${point.ok ? "UP" : "DOWN"} (${point.ms} ms)`;
+          return `<div class="bar ${cls}" style="height: ${pct}%" title="${escapeHtml(tip)}"></div>`;
+        }).join("");
+
+        return `
+          <article class="target-card">
+            <div class="target-top">
+              <div>
+                <div class="target-name">${escapeHtml(item.name)}</div>
+                <a class="target-url" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.url)}</a>
+              </div>
+              <span class="badge ${isUp ? "up" : "down"}">● ${isUp ? "UP" : "DOWN"}</span>
+            </div>
+
+            <div class="metrics-row">
+              <div>
+                <div class="metric-label">HTTP Code</div>
+                <div class="metric-val">${item.statusCode || "ERR"}</div>
+              </div>
+              <div>
+                <div class="metric-label">Latency</div>
+                <div class="metric-val">${item.latencyMs ?? "--"} ms</div>
+              </div>
+              <div>
+                <div class="metric-label">Uptime</div>
+                <div class="metric-val">${uptimePct}</div>
+              </div>
+            </div>
+
+            <div class="history-wrap">
+              <div class="history-header">
+                <span>Last 10 Checks (Latency &amp; Status)</span>
+                <span>${totalChecks} total</span>
+              </div>
+              <div class="bars">${barsHtml}</div>
+            </div>
+
+            <div class="card-footer">
+              <span>Checked: ${escapeHtml(item.lastChecked || "Just now")}</span>
+              <button class="btn-delete" onclick="deleteTarget('${escapeHtml(item.id)}')">Remove</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadTargets() {
+      if (!isConfigured()) return;
+      clearBanner();
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderTargets(data.targets || []);
+      } catch (err) {
+        showBanner("error", "Could not reach CloudPulse API (" + err.message + "). Verify your Lambda Function URL and CORS settings.");
+      }
+    }
+
+    async function handleAdd(event) {
+      event.preventDefault();
+      if (!isConfigured()) return;
+
+      const nameInput = document.getElementById("siteName");
+      const urlInput = document.getElementById("siteUrl");
+      const name = nameInput.value.trim();
+      const url = urlInput.value.trim();
+      if (!name || !url) return;
+
+      addBtn.disabled = true;
+      addBtn.textContent = "Pinging...";
+      clearBanner();
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "add", name, url })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        nameInput.value = "";
+        urlInput.value = "";
+        await loadTargets();
+      } catch (err) {
+        showBanner("error", "Failed to add monitor: " + err.message);
+      } finally {
+        addBtn.disabled = false;
+        addBtn.textContent = "+ Add & Ping";
+      }
+    }
+
+    async function runCheckAll() {
+      if (!isConfigured()) return;
+      checkAllBtn.disabled = true;
+      checkAllBtn.textContent = "Checking...";
+      clearBanner();
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_all" })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        renderTargets(data.targets || []);
+      } catch (err) {
+        showBanner("error", "Health check failed: " + err.message);
+      } finally {
+        checkAllBtn.disabled = false;
+        checkAllBtn.textContent = "↻ Run Health Check";
+      }
+    }
+
+    async function deleteTarget(id) {
+      if (!isConfigured()) return;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        await loadTargets();
+      } catch (err) {
+        showBanner("error", "Failed to remove monitor: " + err.message);
+      }
+    }
+
+    loadTargets();
+  </script>
+</body>
+</html>
